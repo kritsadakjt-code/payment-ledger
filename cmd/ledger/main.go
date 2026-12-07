@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kritsadakjt-code/payment-ledger/internal/config"
 	"github.com/kritsadakjt-code/payment-ledger/internal/httpserver"
 )
 
@@ -19,12 +20,16 @@ func main() {
 }
 
 func run() error {
+	cfg, err := config.Load()
+	if err!=nil{
+		return err
+	}
 	// สร้าง context ที่จะถูกยกเลิกเมื่อโปรแกรมได้รับ SIGINT (Ctrl+C) หรือ SIGTERM
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
-		Addr:              ":8080",
+		Addr:              cfg.HTTPAddr,
 		Handler:           httpserver.New(),
 		ReadHeaderTimeout: 5 * time.Second, // กัน Slowloris attack
 	}
@@ -33,7 +38,7 @@ func run() error {
 	// ไม่งั้น main จะไปไม่ถึงส่วนที่รอ signal ข้างล่าง
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("http server listening on %s", srv.Addr)
+		log.Printf("http server listening on %s (service=%s env=%s)", srv.Addr, cfg.ServiceName, cfg.Env)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
