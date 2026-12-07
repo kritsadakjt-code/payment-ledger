@@ -1,0 +1,10 @@
+# build output
+bin/
+*.out
+
+# ความลับและค่าเฉพาะเครื่อง
+.env
+
+# editor
+.idea/
+.vscode/
