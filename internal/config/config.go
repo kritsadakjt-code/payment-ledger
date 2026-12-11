@@ -10,6 +10,7 @@ type Config struct {
 	ServiceName string
 	Env         string // local | dev | staging | prod
 	HTTPAddr    string
+	LogLevel    string // debug | info | warn | error
 }
 
 func Load() (Config, error) {
@@ -17,6 +18,7 @@ func Load() (Config, error) {
 		ServiceName: getenv("SERVICE_NAME", "ledger"),
 		Env:         getenv("ENV", "local"),
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
+		LogLevel:    getenv("LOG_LEVEL", "info"),
 	}
 	
 	if err := cfg.validate(); err != nil {
