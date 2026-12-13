@@ -11,6 +11,7 @@ type Config struct {
 	Env         string // local | dev | staging | prod
 	HTTPAddr    string
 	LogLevel    string // debug | info | warn | error
+	DatabaseURL string
 }
 
 func Load() (Config, error) {
@@ -19,8 +20,10 @@ func Load() (Config, error) {
 		Env:         getenv("ENV", "local"),
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
 		LogLevel:    getenv("LOG_LEVEL", "info"),
+		// ไม่มี default ป้องกัน deploy จริงเเล้วลืมใส่ อาจทําไปรัน db ตัวอื่นที่เป็น default
+		DatabaseURL: os.Getenv("DATABASE_URL"),
 	}
-	
+
 	if err := cfg.validate(); err != nil {
 		return Config{}, fmt.Errorf("invalid configuration: %w", err)
 	}
@@ -38,6 +41,10 @@ func (c Config) validate() error {
 
 	if c.HTTPAddr == "" {
 		errs = append(errs, errors.New("HTTP_ADDR must not be empty"))
+	}
+
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
 
 	return errors.Join(errs...) // nil ถ้า errs ว่าง
