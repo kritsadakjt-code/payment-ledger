@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kritsadakjt-code/payment-ledger/internal/config"
+	"github.com/kritsadakjt-code/payment-ledger/internal/db"
 	"github.com/kritsadakjt-code/payment-ledger/internal/httpserver"
 	"github.com/kritsadakjt-code/payment-ledger/internal/logging"
 )
@@ -24,7 +25,7 @@ func main() {
 
 func run() error {
 	cfg, err := config.Load()
-	if err!=nil{
+	if err != nil {
 		return err
 	}
 
@@ -37,15 +38,23 @@ func run() error {
 	// set defualt log ทุก log line จากนี้จะมี service และ env ติดไปเอง
 	logger = logger.With("service", cfg.ServiceName, "env", cfg.Env)
 	slog.SetDefault(logger)
-	
+
 	// สร้าง context ที่จะถูกยกเลิกเมื่อโปรแกรมได้รับ SIGINT (Ctrl+C) หรือ SIGTERM
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	pool, err := db.Connect(ctx, cfg.DatabaseURL, logger)
+	if err != nil {
+		return err
+	}
+
+	defer pool.Close()
+	logger.Info("database connected")
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpserver.New(logger), // เเนบ log ไปกับทุก request
-		ReadHeaderTimeout: 5 * time.Second, // กัน Slowloris attack ส่งข้อมูลมาทีละนิดทําให้ server รอข้อมูลนานจนกว่าจะครบ ทําให้ server ไม่เวลาไปรับ connection จาก user ปกติ
+		Handler:           httpserver.New(logger, pool), // เเนบ log ไปกับทุก request
+		ReadHeaderTimeout: 5 * time.Second,              // กัน Slowloris attack ส่งข้อมูลมาทีละนิดทําให้ server รอข้อมูลนานจนกว่าจะครบ ทําให้ server ไม่เวลาไปรับ connection จาก user ปกติ
 	}
 
 	// เปิด server ใน goroutine แยก เพื่อไม่ให้ ListenAndServe บล็อก main goroutine
@@ -54,7 +63,7 @@ func run() error {
 	go func() {
 		logger.Info("http server listening", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			errCh <- err // ส่งได้เเค่ 1 ครั้งเพราะ buffer = 1 รอบต่อไปจะบล็อก ต้องรอ receiver รับก่อนถึงจะส่งได้ 
+			errCh <- err // ส่งได้เเค่ 1 ครั้งเพราะ buffer = 1 รอบต่อไปจะบล็อก ต้องรอ receiver รับก่อนถึงจะส่งได้
 		}
 	}()
 
@@ -66,7 +75,6 @@ func run() error {
 		logger.Info("shutdown signal received, draining connections")
 	}
 
-	
 	// ต้องใช้ context ใหม่ที่ "ยังไม่ถูกยกเลิก" สำหรับ Shutdown
 	// เพราะ ctx เดิมถูกยกเลิกไปแล้วตอนได้รับ signal (ctx.Done() ที่เพิ่ง trigger)
 	// ถ้าใช้ ctx เดิมต่อ Shutdown จะถูกยกเลิกทันทีโดยไม่รอ request ที่ค้างอยู่เลย
