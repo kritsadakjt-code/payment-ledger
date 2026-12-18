@@ -10,6 +10,7 @@ import (
 func New(w io.Writer, level, env string) (*slog.Logger, error) {
 	// debug | info | warn | error
 	var lvl slog.Level
+	// parse text -> level
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
 		return nil, fmt.Errorf("invalid LOG_LEVEL %q (want debug|info|warn|error): %w", level, err)
 	}
