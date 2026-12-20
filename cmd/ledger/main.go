@@ -29,7 +29,7 @@ func run() error {
 		return err
 	}
 
-	// สร้างรูปเเบบ log ตาม mode
+	// create a handler with the log format based on mode
 	logger, err := logging.New(os.Stdout, cfg.LogLevel, cfg.Env)
 	if err != nil {
 		return err

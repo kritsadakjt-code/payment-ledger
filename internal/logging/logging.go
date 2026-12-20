@@ -10,7 +10,7 @@ import (
 func New(w io.Writer, level, env string) (*slog.Logger, error) {
 	// debug | info | warn | error
 	var lvl slog.Level
-	// parse text -> level
+	// parse text -> level (bytes)
 	if err := lvl.UnmarshalText([]byte(level)); err != nil {
 		return nil, fmt.Errorf("invalid LOG_LEVEL %q (want debug|info|warn|error): %w", level, err)
 	}
@@ -23,5 +23,6 @@ func New(w io.Writer, level, env string) (*slog.Logger, error) {
 	} else {
 		h = slog.NewJSONHandler(w, opts)
 	}
+	// create a logger wrapping the handler
 	return slog.New(h), nil
 }

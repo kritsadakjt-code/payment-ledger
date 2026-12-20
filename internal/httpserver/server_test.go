@@ -15,6 +15,7 @@ import (
 // fakePinger stands in for the real database pool.
 type fakePinger struct{ err error }
 
+// ping เป็น method ของ fakePinger go ไม่มี class เลยต้องเขียนผ่าน type 
 func (f fakePinger) Ping(context.Context) error  {
 	return f.err
 }
