@@ -22,6 +22,13 @@ services:
         reservations: # ตํ่าสุด
           cpus: "0.25"
           memory: 256M
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686" # UI
+      - "127.0.0.1:4317:4317" # OTLP gRPC (the service sends traces here)
 
 volumes:
   pgdata:

@@ -5,6 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // ใช้ interface เเทน การต่อ *pgxpool.Pool จริงๆ เพื่อให้ test ง่ายด้วย
@@ -24,10 +29,18 @@ func New(logger *slog.Logger, db Pinger) http.Handler {
 
 	// เช็คพร้อมรับ traffic มั้ย
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+
+		// สร้าง span ลูกของ span ที่ otelhttp สร้างไว้ (GET /readyz) เเบบ manaul ผ่าน context
+		// ctx คือข้อมูลที่จะส่งต่อ
+		ctx, span := otel.Tracer("payment-ledger/httpserver").Start(r.Context(), "db.ping")
+		defer span.End() // ปิด span เเต่ละช่วงงาน เพื่อบันทึกเวลาเเละส่งไปยัง backend ได้
+
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 
 		if err := db.Ping(ctx); err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "database ping failed")
 			logger.WarnContext(ctx, "readiness check failed", "error", err)
 			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
 			return
@@ -37,8 +50,13 @@ func New(logger *slog.Logger, db Pinger) http.Handler {
 		_, _ = w.Write([]byte("ready"))
 	})
 
+	// ครอบ accesslog เพื่อสร้าง span ทุก request 
+	// ทําให้ accessLog อ่าน trace_id จาก context ได้
 	// ต้องผ่าน accesslog ก่อนทุก request
-	return accessLog(logger, mux)
+	return otelhttp.NewHandler(accessLog(logger, mux), "http.server", otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+		return r.Method + " " + r.URL.Path
+
+	}))
 }
 
 // สร้าง struct สําหรับ ส่ง writer ให้ next.ServeHTTP()
@@ -69,13 +87,21 @@ func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
 			level = slog.LevelDebug
 		}
 
-		// r.Context() สําหรับดึงข้อมูล จาก *http.Request เช่น trace_id, user_info ที่มาจาก middleware, สําหรับส่งสัญญาณให้ handler หยุด เช่น เมื่อ client ตัด conection เเล้ว
-
-		logger.Log(r.Context(), level, "http request",
+		attrs := []slog.Attr{
 			slog.String("method", r.Method),
 			slog.String("path", r.URL.Path),
 			slog.Int("status", sw.status),
 			slog.Int64("duration_ms", time.Since(start).Milliseconds()),
-		)
+		}
+
+		// ผูก trace กับ log: copy trace_id ไปค้นใน Jaeger ได้เลย
+		if sc := trace.SpanContextFromContext(r.Context()); sc.IsValid() {
+			attrs = append(attrs,
+				slog.String("trace_id", sc.TraceID().String()),
+				slog.String("span_id", sc.SpanID().String()),
+			)
+		}
+
+		logger.LogAttrs(r.Context(), level, "http request", attrs...)
 	})
 }

@@ -7,11 +7,12 @@ import (
 )
 
 type Config struct {
-	ServiceName string
-	Env         string // local | dev | staging | prod
-	HTTPAddr    string
-	LogLevel    string // debug | info | warn | error
-	DatabaseURL string
+	ServiceName  string
+	Env          string // local | dev | staging | prod
+	HTTPAddr     string
+	LogLevel     string // debug | info | warn | error
+	DatabaseURL  string
+	OTLPEndpoint string // optional: host:port ของ OTLP gRPC, ว่าง = ปิด tracing
 }
 
 func Load() (Config, error) {
@@ -21,7 +22,8 @@ func Load() (Config, error) {
 		HTTPAddr:    getenv("HTTP_ADDR", ":8080"),
 		LogLevel:    getenv("LOG_LEVEL", "info"),
 		// ไม่มี default ป้องกัน deploy จริงเเล้วลืมใส่ อาจทําไปรัน db ตัวอื่นที่เป็น default
-		DatabaseURL: os.Getenv("DATABASE_URL"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		OTLPEndpoint: os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
 	}
 
 	if err := cfg.validate(); err != nil {
