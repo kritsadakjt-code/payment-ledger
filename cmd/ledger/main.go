@@ -14,6 +14,7 @@ import (
 	"github.com/kritsadakjt-code/payment-ledger/internal/db"
 	"github.com/kritsadakjt-code/payment-ledger/internal/httpserver"
 	"github.com/kritsadakjt-code/payment-ledger/internal/logging"
+	"github.com/kritsadakjt-code/payment-ledger/internal/telemetry"
 )
 
 func main() {
@@ -42,6 +43,11 @@ func run() error {
 	// สร้าง context ที่จะถูกยกเลิกเมื่อโปรแกรมได้รับ SIGINT (Ctrl+C) หรือ SIGTERM
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	shutdownTracing, err := telemetry.Setup(ctx, cfg.ServiceName, cfg.Env, cfg.OTLPEndpoint)
+	if err != nil {
+		return err
+	}
 
 	pool, err := db.Connect(ctx, cfg.DatabaseURL, logger)
 	if err != nil {
@@ -82,8 +88,12 @@ func run() error {
 	// ยกเลิก context นี้หลังจาก run() ทํางานเสร็จ ก่อน 15 วิเพื่อ clear memory
 	defer cancel()
 
+	// ปิด HTTP ก่อน (รอ request ที่ค้างให้จบ) แล้วค่อย flush trace เป็นอย่างสุดท้าย
+	// เพื่อให้ span ของ request ที่เพิ่งจบไม่ตกหล่น
 	// สําหรับ shutdown จริงๆ
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	srvErr := srv.Shutdown(shutdownCtx)
+	traceErr := shutdownTracing(shutdownCtx)
+	if err := errors.Join(srvErr, traceErr); err != nil {
 		return err
 	}
 

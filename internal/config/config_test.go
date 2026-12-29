@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-var envKeys = []string{"SERVICE_NAME", "ENV", "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL"}
+var envKeys = []string{"SERVICE_NAME", "ENV", "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "OTEL_EXPORTER_OTLP_ENDPOINT"}
 
 func setEnv(t *testing.T, env map[string]string) {
 	// บอก testing ว่า func นี้เป็น helper
 	t.Helper()
-	for _, k := range envKeys{
+	for _, k := range envKeys {
 		// set env สําหรับ test
 		t.Setenv(k, env[k]) // key, value
 	}
@@ -18,10 +18,10 @@ func setEnv(t *testing.T, env map[string]string) {
 
 func TestLoad_Defaults(t *testing.T) {
 	// set db_url because haven't default value
-	setEnv(t, map[string]string{"DATABASE_URL": "postgres://u:p@localhost/db"}) 
+	setEnv(t, map[string]string{"DATABASE_URL": "postgres://u:p@localhost/db"})
 
 	cfg, err := Load()
-	if err != nil{
+	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
 
@@ -58,15 +58,15 @@ func TestLoad_Overrides(t *testing.T) {
 	}
 }
 
-func TestLoad_Invalid(t *testing.T){
-	tests := []struct{
-		name string
-		env map[string]string
+func TestLoad_Invalid(t *testing.T) {
+	tests := []struct {
+		name     string
+		env      map[string]string
 		wantErrs []string
 	}{
 		{
-			name: "missing database url",
-			env: map[string]string{},
+			name:     "missing database url",
+			env:      map[string]string{},
 			wantErrs: []string{"DATABASE_URL is required"},
 		},
 		{
@@ -81,7 +81,7 @@ func TestLoad_Invalid(t *testing.T){
 		},
 	}
 
-	for _, tc := range tests{
+	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			setEnv(t, tc.env)
 
@@ -90,7 +90,7 @@ func TestLoad_Invalid(t *testing.T){
 				t.Fatal("Load() error = nil, want error")
 			}
 			for _, want := range tc.wantErrs {
-				if !strings.Contains(err.Error(), want){
+				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error %q does not contain %q", err.Error(), want)
 				}
 			}
