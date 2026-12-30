@@ -33,7 +33,7 @@ func newHandler(level slog.Level, pingErr error) (http.Handler, *bytes.Buffer) {
 // helper send request
 func do(h http.Handler, method, path string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), method, path, nil))
 	return rec
 }
 
