@@ -1,0 +1,13 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gosec
+    - noctx
+    - bodyclose
+  exclusions:
+    rules:
+      - path: _test\.go
+        text: "G101"
+        linters:
+          - gosec
